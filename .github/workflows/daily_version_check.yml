@@ -33,6 +33,9 @@ jobs:
       uses: actions-rs/cargo@v1
       with:
         command: build
+    - name: test, also that the downloads exist for every platform
+      if: env.CRATE_VERSION != env.HUGO_VERSION
+      run: cargo test
     - uses: stefanzweifel/git-auto-commit-action@v7
       if: env.CRATE_VERSION != env.HUGO_VERSION
       with:

@@ -38,6 +38,20 @@ fn sanitize_version(version: &str) -> String {
     }
 }
 
+fn download_url(arch: &str, version: &str) -> String {
+    match arch {
+        "darwin-universal" => format!(
+            "https://github.com/gohugoio/hugo/releases/download/v{version}/hugo_{version}_darwin-universal.pkg"
+        ),
+        "windows-amd64" => format!(
+            "https://github.com/gohugoio/hugo/releases/download/v{version}/hugo_{version}_windows-amd64.zip"
+        ),
+        _ => format!(
+            "https://github.com/gohugoio/hugo/releases/download/v{version}/hugo_extended_{version}_{arch}.tar.gz"
+        ),
+    }
+}
+
 fn binary_filename() -> &'static str {
     if cfg!(target_os = "windows") {
         "hugo.exe"
@@ -60,14 +74,7 @@ fn fix_permissions(local_file: &File) {
 pub fn init() -> HugoBuilder {
     let version = sanitize_version(VERSION);
     // fetch binary from github
-    let url = match ARCH {
-        "darwin-universal" => format!(
-            "https://github.com/gohugoio/hugo/releases/download/v{version}/hugo_{version}_darwin-universal.pkg"
-        ),
-        _ => format!(
-            "https://github.com/gohugoio/hugo/releases/download/v{version}/hugo_extended_{version}_{ARCH}.tar.gz"
-        ),
-    };
+    let url = download_url(ARCH, &version);
     let out_dir = std::env::var("OUT_DIR").unwrap();
     let out_path = Path::new(&out_dir);
     let mut binary_name = out_path.join(binary_filename());
@@ -89,11 +96,12 @@ pub fn init() -> HugoBuilder {
         }
     }
     if !binary_exists {
-        if ARCH == "darwin-universal" {
-            binary_name = download_pkg(&url, out_path).unwrap();
-        } else {
-            binary_name = download_tar_gz(&url, out_path).unwrap();
+        binary_name = match ARCH {
+            "darwin-universal" => download_pkg(&url, out_path),
+            "windows-amd64" => download_zip(&url, out_path),
+            _ => download_tar_gz(&url, out_path),
         }
+        .unwrap();
     }
     HugoBuilder {
         binary: binary_name,
@@ -123,6 +131,18 @@ fn download_tar_gz(url: &str, out_path: &Path) -> Result<PathBuf, std::io::Error
             fix_permissions(&local_file);
         }
     }
+    Ok(binary_name)
+}
+
+fn download_zip(url: &str, out_path: &Path) -> Result<PathBuf, std::io::Error> {
+    // download fresh binary
+    let result = reqwest::blocking::get(url).unwrap();
+    let bytes = result.bytes().expect("downloading the hugo binary failed");
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))?;
+    let mut binary = archive.by_name("hugo.exe")?;
+    let binary_name = out_path.join("hugo.exe");
+    let mut local_file = File::create(&binary_name)?;
+    std::io::copy(&mut binary, &mut local_file)?;
     Ok(binary_name)
 }
 
