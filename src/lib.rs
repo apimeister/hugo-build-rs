@@ -62,7 +62,7 @@ pub fn init() -> HugoBuilder {
     // fetch binary from github
     let url = match ARCH {
         "darwin-universal" => format!(
-            "https://github.com/gohugoio/hugo/releases/download/v{version}/hugo_extended_{version}_darwin-universal.pkg"
+            "https://github.com/gohugoio/hugo/releases/download/v{version}/hugo_{version}_darwin-universal.pkg"
         ),
         _ => format!(
             "https://github.com/gohugoio/hugo/releases/download/v{version}/hugo_extended_{version}_{ARCH}.tar.gz"
